@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <title>Đảo Chill</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@500;700;800&display=swap">
+  <link rel="stylesheet" href="/css/style.css">
+  <script type="importmap">
+    { "imports": { "three": "/vendor/three/build/three.module.js", "three/addons/": "/vendor/three/addons/" } }
+  </script>
+</head>
+<body>
+  <!--APP-->
+  <main id="app">
+    <canvas id="scene" aria-label="Hòn đảo nhiệt đới 3D"></canvas>
+    <div id="labels" aria-hidden="true"></div>
+
+    <div id="loading"><span class="loading-sun"></span><p id="loading-text">Đang dựng đảo…</p></div>
+
+    <section id="lobby" class="lobby" hidden>
+      <form id="lobby-form" class="panel glass" autocomplete="off">
+        <header>
+          <h1>Đảo Chill</h1>
+          <p class="sub"><span class="dot"></span><span id="lobby-online">Đảo đang chờ bạn</span></p>
+        </header>
+
+        <label class="field" for="nickname">Nickname
+          <input id="nickname" maxlength="16" placeholder="Tên bạn trên đảo" enterkeyhint="go">
+        </label>
+
+        <div class="palettes">
+          <fieldset><legend>Tóc</legend><div class="swatches" id="palette-hair"></div></fieldset>
+          <fieldset><legend>Áo</legend><div class="swatches" id="palette-shirt"></div></fieldset>
+          <fieldset><legend>Quần</legend><div class="swatches" id="palette-pants"></div></fieldset>
+        </div>
+
+        <fieldset id="consent" class="consent">
+          <legend>Trước khi vào đảo</legend>
+          <div id="consent-ages" class="consent-ages" role="radiogroup" aria-label="Bạn bao nhiêu tuổi?"></div>
+          <label class="check"><input id="consent-terms" type="checkbox"> <span>Mình đã đọc <a href="/legal/terms.html" target="_blank" rel="noopener">Điều khoản</a> và <a href="/legal/privacy.html" target="_blank" rel="noopener">Chính sách quyền riêng tư</a> và đồng ý.</span></label>
+          <label id="consent-parent-row" class="check" hidden><input id="consent-parent" type="checkbox"> <span>Bố mẹ / người giám hộ của mình đã đọc và đồng ý cho mình chơi.</span></label>
+          <p id="consent-note" class="where" hidden></p>
+        </fieldset>
+        <p id="consent-done" class="where consent-done" hidden></p>
+        <div id="account-box" class="account-box">
+          <p id="account-text" class="where"></p>
+          <div class="account-actions">
+            <button id="account-register" class="btn-soft" type="button">Tạo tài khoản</button>
+            <button id="account-login" class="btn-soft" type="button">Đăng nhập</button>
+            <button id="account-logout" class="btn-soft" type="button" hidden>Đăng xuất</button>
+          </div>
+        </div>
+        <button id="enter" class="btn-primary" type="submit">VÀO ĐẢO NGAY</button>
+        <p id="lobby-error" role="alert"></p>
+        <p id="demo-note" class="demo-note" hidden>Bản xem thử chạy một mình. Cư dân trên đảo là bot.</p>
+      </form>
+    </section>
+
+    <div id="hud" hidden>
+      <div class="topbar">
+        <div class="pill glass">
+          <strong id="room-name">Đảo Dừa</strong>
+          <button id="people-open" class="online" type="button" title="Người trên đảo: nhắn riêng, chặn"><span class="dot"></span><span id="online-count">1</span><span class="online-word"> online</span> <span aria-hidden="true">▾</span></button>
+        </div>
+        <button id="sound" class="icon-btn glass" type="button" aria-label="Bật tiếng sóng biển" aria-pressed="false">🔇</button>
+        <button id="admin-open" class="icon-btn glass admin-btn" type="button" aria-label="Bảng quản trị" title="Quản trị viên: báo cáo, người chơi, hình phạt" hidden>🛡️<span id="admin-count" hidden></span></button>
+        <button id="photo-open" class="icon-btn glass" type="button" aria-label="Chế độ chụp ảnh" title="Chụp ảnh: tạo dáng, chọn nền, lưu ảnh">📷</button>
+        <button id="settings-open" class="icon-btn glass" type="button" aria-label="Cài đặt" title="Cài đặt: đồ họa, tiết kiệm pin, chat">⚙️</button>
+        <button id="leave" class="icon-btn glass" type="button" aria-label="Về màn hình chọn nhân vật" title="Đổi nhân vật">👕</button>
+      </div>
+
+      <section id="chat" class="chat" aria-label="Trò chuyện">
+        <button id="chat-toggle" class="chat-toggle glass" type="button">💬 Chat <span id="chat-badge" hidden></span></button>
+        <div class="chat-body glass">
+          <div id="chat-tabs" role="tablist" aria-label="Cuộc trò chuyện" hidden></div>
+          <div id="chat-private" hidden><span id="chat-private-text"></span><span class="bar-actions"><button id="chat-report" type="button" aria-label="Báo cáo người này" title="Báo cáo">⚑</button><button id="chat-block" type="button"></button></span></div>
+          <ul id="chat-log" aria-live="polite"></ul>
+          <form id="chat-form" autocomplete="off">
+            <input id="chat-input" maxlength="120" placeholder="Nhấn Enter để chat" enterkeyhint="send" aria-label="Tin nhắn">
+            <button id="chat-send" type="submit" aria-label="Gửi">➤</button>
+          </form>
+        </div>
+      </section>
+
+      <button id="wallet" class="wallet glass" type="button" aria-label="Mở balo">🎒 Balo <span>🐚 <b id="coins">0</b></span></button>
+
+      <div class="context">
+        <button id="buddy" class="action-btn buddy" type="button" hidden></button>
+        <button id="action" class="action-btn" type="button" hidden></button>
+      </div>
+
+      <div id="invite" class="invite glass" role="alertdialog" aria-labelledby="invite-text" hidden>
+        <span id="invite-icon" aria-hidden="true"></span>
+        <p id="invite-text"></p>
+        <div class="invite-row">
+          <button id="invite-yes" class="btn-soft yes" type="button">Đồng ý</button>
+          <button id="invite-no" class="btn-soft" type="button">Để sau</button>
+        </div>
+        <i class="invite-time" aria-hidden="true"></i>
+      </div>
+
+      <div id="fishing" class="fishing glass" hidden>
+        <p id="fishing-text" role="status"></p>
+        <div class="power-meter meter" aria-hidden="true"><i id="power-zone"></i><b id="power-mark"></b></div>
+        <div class="gauges" aria-hidden="true">
+          <span>Dây</span><div class="meter tension"><b id="tension-fill"></b></div>
+          <span>Kéo</span><div class="meter progress"><b id="progress-fill"></b><i id="progress-fish">🐟</i></div>
+        </div>
+        <div class="fishing-row">
+          <button id="reel" class="btn-primary" type="button">GIẬT CẦN!</button>
+          <button id="fish-stop" class="btn-soft" type="button">Thôi</button>
+        </div>
+      </div>
+
+      <div id="cooking" class="fishing cooking glass" hidden>
+        <p id="cooking-text" role="status"></p>
+        <div class="heat meter" aria-hidden="true"><i id="heat-good"></i><i id="heat-perfect"></i><b id="heat-mark"></b></div>
+        <div class="fishing-row">
+          <button id="cook-take" class="btn-primary" type="button">LẤY RA!</button>
+          <button id="cook-stop" class="btn-soft" type="button">Bỏ</button>
+        </div>
+      </div>
+
+      <div class="actions">
+        <div id="emote-panel" class="emote-panel glass" hidden></div>
+        <button id="jump" class="round-btn jump" type="button" aria-label="Nhảy">⤴<small>Nhảy</small></button>
+        <button id="emote-toggle" class="round-btn" type="button" aria-expanded="false" aria-controls="emote-panel">😊<small>Emote</small></button>
+      </div>
+
+      <div id="joystick" class="joystick" aria-hidden="true"><div class="stick-base"><div id="stick" class="stick-knob"></div></div></div>
+
+      <section id="tutorial" class="tutorial glass" role="dialog" aria-labelledby="tutorial-title" hidden>
+        <header><strong id="tutorial-title"></strong><span id="tutorial-count"></span></header>
+        <p id="tutorial-text"></p>
+        <p id="tutorial-hint" class="tutorial-hint" role="status"></p>
+        <div class="tutorial-row"><button id="tutorial-skip" class="btn-soft" type="button">Bỏ qua</button><button id="tutorial-next" class="btn-soft yes" type="button">Tiếp</button></div>
+      </section>
+      <p id="hint" class="hint glass"></p>
+      <p id="demo-tag" class="demo-tag glass" hidden>Xem thử · cư dân là bot</p>
+      <div id="catch" class="catch glass" role="status" hidden></div>
+
+
+      <section id="game" class="minigame" aria-label="Trò chơi Hứng dừa" hidden>
+        <canvas id="game-canvas"></canvas>
+        <div class="game-top">
+          <span class="game-chip glass">⭐ <b id="game-score">0</b></span>
+          <span class="game-chip glass">⏱️ <b id="game-time">30s</b></span>
+          <button id="game-exit" class="btn-soft" type="button" aria-label="Thoát trò chơi">✕ Thoát</button>
+        </div>
+        <div id="game-result" class="game-result" role="dialog" aria-labelledby="game-result-title" hidden>
+          <div class="game-card glass">
+            <h2 id="game-result-title"></h2>
+            <p id="game-result-text"></p>
+            <div class="photo-actions">
+              <button id="game-again" class="btn-soft yes" type="button" hidden>🔁 Chơi lại</button>
+              <button id="game-done" class="btn-soft" type="button">Xong</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="photo" class="photo" aria-label="Chế độ chụp ảnh" hidden>
+        <canvas id="photo-overlay" aria-hidden="true"></canvas>
+        <div id="photo-flash" aria-hidden="true"></div>
+        <div class="photo-top">
+          <span class="photo-badge glass">📷 Chụp ảnh · tên người chơi được ẩn</span>
+          <button id="photo-exit" class="btn-soft photo-exit" type="button" aria-label="Thoát chế độ chụp ảnh">✕ Thoát</button>
+        </div>
+        <div class="photo-bar glass">
+          <div id="photo-options" class="photo-options" role="group" aria-label="Tuỳ chọn"></div>
+          <div class="photo-row">
+            <div id="photo-tabs" class="photo-tabs" role="tablist" aria-label="Loại tuỳ chọn"></div>
+            <button id="photo-shutter" class="shutter" type="button" aria-label="Chụp ảnh" title="Chụp (Space)"><span></span></button>
+          </div>
+        </div>
+        <div id="photo-result" class="photo-result" role="dialog" aria-label="Ảnh vừa chụp" hidden>
+          <div class="photo-card glass">
+            <img id="photo-img" alt="Ảnh vừa chụp">
+            <p id="photo-meta" class="photo-meta"></p>
+            <div class="photo-actions">
+              <button id="photo-save" class="btn-soft yes" type="button">💾 Lưu ảnh</button>
+              <button id="photo-share" class="btn-soft yes" type="button" hidden>📤 Chia sẻ</button>
+              <button id="photo-again" class="btn-soft" type="button">📷 Chụp tiếp</button>
+            </div>
+          </div>
+        </div>
+      </section>
+      <div id="sheet" class="sheet" role="dialog" aria-labelledby="sheet-title" hidden>
+        <header><h2 id="sheet-title"></h2><button id="sheet-close" class="btn-soft" type="button" aria-label="Đóng">✕</button></header>
+        <div id="sheet-body"></div>
+      </div>
+    </div>
+
+    <div id="auth" class="auth" hidden>
+      <form id="auth-form" class="auth-card glass" role="dialog" aria-modal="true" aria-labelledby="auth-title" autocomplete="on">
+        <header><h2 id="auth-title"></h2><button id="auth-close" class="btn-soft" type="button" aria-label="Đóng">✕</button></header>
+        <p id="auth-lead" class="where"></p>
+        <label class="field" id="auth-user-row" for="auth-user">Tên đăng nhập
+          <input id="auth-user" name="username" maxlength="20" autocomplete="username" autocapitalize="none" spellcheck="false" enterkeyhint="next">
+        </label>
+        <label class="field" id="auth-old-row" for="auth-old">Mật khẩu hiện tại
+          <input id="auth-old" name="current-password" type="password" maxlength="64" autocomplete="current-password">
+        </label>
+        <label class="field" id="auth-pass-row" for="auth-pass"><span id="auth-pass-label">Mật khẩu</span>
+          <input id="auth-pass" name="password" type="password" maxlength="64" autocomplete="current-password">
+        </label>
+        <label class="field" id="auth-again-row" for="auth-again">Nhập lại mật khẩu
+          <input id="auth-again" name="password2" type="password" maxlength="64" autocomplete="new-password">
+        </label>
+        <p id="auth-note" class="where"></p>
+        <p id="auth-error" class="auth-error" role="alert"></p>
+        <button id="auth-submit" class="btn-primary" type="submit"></button>
+        <button id="auth-switch" class="btn-soft auth-switch" type="button"></button>
+      </form>
+    </div>
+
+    <p id="toast" role="status"></p>
+  </main>
+  <!--/APP-->
+  <script type="module" src="/js/game.js"></script>
+</body>
+</html>

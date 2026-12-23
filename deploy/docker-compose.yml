@@ -1,0 +1,45 @@
+# Chạy: cp deploy/.env.example deploy/.env  (sửa DOMAIN, ADMIN_TOKEN)  rồi  docker compose --env-file deploy/.env -f deploy/docker-compose.yml up -d --build
+services:
+  game:
+    build: ..
+    restart: unless-stopped
+    environment:
+      ADMIN_TOKEN: ${ADMIN_TOKEN:?Hãy đặt ADMIN_TOKEN dài ít nhất 16 ký tự trong deploy/.env}
+      TRUST_PROXY: "1"
+      BACKUP_HOURS: ${BACKUP_HOURS:-6}
+      BACKUP_KEEP: ${BACKUP_KEEP:-28}
+      MAX_ROOMS: ${MAX_ROOMS:-20}
+      ROOM_CAPACITY: ${ROOM_CAPACITY:-24}
+      MAX_CONN_PER_IP: ${MAX_CONN_PER_IP:-40}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      PRUNE_DAYS: ${PRUNE_DAYS:-365}
+      REPORT_KEEP_DAYS: ${REPORT_KEEP_DAYS:-90}
+      AUDIT_KEEP_DAYS: ${AUDIT_KEEP_DAYS:-365}
+      REQUIRE_CONSENT: ${REQUIRE_CONSENT:-1}
+    volumes:
+      - game-data:/data
+    expose:
+      - "3000"
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "5" }
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on: [game]
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DOMAIN: ${DOMAIN:?Hãy đặt DOMAIN trong deploy/.env, ví dụ daochill.example.com}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  game-data:
+  caddy-data:
+  caddy-config:

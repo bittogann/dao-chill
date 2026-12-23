@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Quản trị Đảo Chill</title>
+<style>
+  :root { --ink: #1f4457; --soft: #55778a; --bg: #f3efe4; --card: #fff; --line: #e3dbc7; --bad: #cf4f4b; --ok: #2f9e5b; --accent: #0083a8; }
+  @media (prefers-color-scheme: dark) { :root { --ink: #e8f1f5; --soft: #9bb5c3; --bg: #12222b; --card: #1a313d; --line: #2c4a5a; --accent: #5ccbea; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.45 system-ui, sans-serif; background: var(--bg); color: var(--ink); }
+  header { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; padding: 14px 18px; border-bottom: 1px solid var(--line); }
+  h1 { font-size: 20px; margin: 0; }
+  main { max-width: 1100px; margin: 0 auto; padding: 16px 16px 60px; display: grid; gap: 18px; }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; overflow-x: auto; }
+  h2 { font-size: 16px; margin: 0 0 10px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--soft); font-weight: 600; white-space: nowrap; }
+  button, input, select { font: inherit; color: inherit; }
+  button { border: 1px solid var(--line); background: transparent; border-radius: 8px; padding: 4px 10px; cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  button.danger { color: var(--bad); }
+  input, select { background: transparent; border: 1px solid var(--line); border-radius: 8px; padding: 6px 9px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .muted { color: var(--soft); }
+  .tag { display: inline-block; border-radius: 999px; padding: 0 8px; font-size: 12px; border: 1px solid var(--line); }
+  .tag.hot { color: var(--bad); border-color: var(--bad); }
+  code { font-size: 12.5px; }
+  #login { max-width: 420px; margin: 80px auto; }
+  #app[hidden], #login[hidden] { display: none; }
+  #msg { min-height: 1.4em; color: var(--soft); }
+  blockquote { margin: 4px 0; padding-left: 10px; border-left: 3px solid var(--line); color: var(--soft); }
+</style>
+</head>
+<body>
+<section id="login">
+  <h1>Quản trị Đảo Chill</h1>
+  <p class="muted">Nhập mã quản trị (biến môi trường ADMIN_TOKEN). Mã chỉ giữ trong tab này.</p>
+  <form id="login-form" class="row">
+    <input id="token" type="password" autocomplete="off" placeholder="Mã quản trị" style="flex:1" required>
+    <button>Vào</button>
+  </form>
+  <p id="login-error" class="muted" role="alert"></p>
+</section>
+
+<div id="app" hidden>
+  <header>
+    <h1>🛡️ Quản trị Đảo Chill</h1>
+    <div class="row">
+      <span id="stats" class="muted"></span>
+      <button id="refresh">Làm mới</button>
+      <button id="backup">Sao lưu ngay</button>
+      <button id="logout">Đăng xuất</button>
+    </div>
+  </header>
+  <main>
+    <p id="msg" role="status"></p>
+    <section>
+      <h2>Báo cáo chờ xử lý</h2>
+      <div id="reports"></div>
+    </section>
+    <section>
+      <h2>Người đang online</h2>
+      <div id="players"></div>
+    </section>
+    <section>
+      <h2>Hình phạt đang có hiệu lực</h2>
+      <div id="sanctions"></div>
+    </section>
+    <section>
+      <h2>Thông báo toàn đảo</h2>
+      <form id="notice" class="row"><input id="notice-text" maxlength="160" placeholder="Nội dung (tối đa 160 ký tự)" style="flex:1" required><button>Gửi</button></form>
+    </section>
+    <section>
+      <h2>Nhật ký quản trị gần đây</h2>
+      <div id="audit"></div>
+    </section>
+  </main>
+</div>
+
+<script>
+// Mọi dữ liệu người chơi đều hiển thị bằng textContent, không dùng innerHTML.
+const $ = (id) => document.getElementById(id);
+let token = sessionStorage.getItem('admin-token') || '';
+const REASONS = { abuse: 'Xúc phạm, quấy rối', spam: 'Spam, quảng cáo', name: 'Tên không phù hợp', cheat: 'Gian lận', other: 'Lý do khác' };
+
+async function api(method, route, body) {
+  const res = await fetch('/admin/api' + route, {
+    method,
+    headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (res.status === 401 || res.status === 404 || res.status === 429) throw Object.assign(new Error(data.error || 'Lỗi'), { auth: true });
+  if (!res.ok) throw new Error(data.error || 'Yêu cầu không thành công');
+  return data;
+}
+const el = (tag, text, cls) => { const n = document.createElement(tag); if (text !== undefined) n.textContent = text; if (cls) n.className = cls; return n; };
+const say = (t) => { $('msg').textContent = t; };
+const when = (ms) => new Date(ms).toLocaleString('vi-VN', { hour12: false });
+
+function table(head, rows) {
+  if (!rows.length) return el('p', 'Không có.', 'muted');
+  const t = el('table');
+  const tr = el('tr');
+  head.forEach((h) => tr.append(el('th', h)));
+  t.append(tr);
+  rows.forEach((cells) => { const r = el('tr'); cells.forEach((c) => { const td = el('td'); td.append(c instanceof Node ? c : document.createTextNode(String(c ?? ''))); r.append(td); }); t.append(r); });
+  return t;
+}
+function btn(label, fn, cls) {
+  const b = el('button', label, cls);
+  b.addEventListener('click', async () => { b.disabled = true; try { await fn(); } catch (e) { fail(e); } b.disabled = false; });
+  return b;
+}
+function actions(profile, name) {
+  const wrap = el('div', undefined, 'row');
+  wrap.append(
+    btn('Tắt tiếng 10p', async () => { await api('POST', '/mute', { profile, minutes: 10, reason: 'Quản trị viên tắt tiếng' }); say('Đã tắt tiếng ' + name); load(); }),
+    btn('Mời ra', async () => { await api('POST', '/kick', { profile, reason: 'Vi phạm nội quy' }); say('Đã mời ' + name + ' ra khỏi đảo'); load(); }),
+    btn('Cấm 24h', async () => { if (confirm('Cấm ' + name + ' trong 24 giờ?')) { await api('POST', '/ban', { profile, minutes: 1440, reason: 'Vi phạm nội quy' }); say('Đã cấm ' + name); load(); } }, 'danger'),
+    btn('Cấm vĩnh viễn', async () => { if (confirm('Cấm VĨNH VIỄN ' + name + '?')) { await api('POST', '/ban', { profile, reason: 'Vi phạm nghiêm trọng' }); say('Đã cấm vĩnh viễn ' + name); load(); } }, 'danger'),
+  );
+  return wrap;
+}
+function fail(e) {
+  if (e.auth) { logout(); $('login-error').textContent = e.message; return; }
+  say(e.message);
+}
+
+async function load() {
+  const [reports, players, sanctions, audit, stats] = await Promise.all([
+    api('GET', '/reports'), api('GET', '/players'), api('GET', '/sanctions'), api('GET', '/audit'), api('GET', '/stats'),
+  ]);
+  $('stats').textContent = stats.online + ' online · ' + stats.rooms.length + ' đảo · chạy ' + Math.round(stats.uptime / 60) + ' phút';
+  $('reports').replaceChildren(table(['Lúc', 'Người báo', 'Bị báo', 'Lý do', 'Chi tiết', 'Xử lý'], reports.map((r) => {
+    const detail = el('div');
+    if (r.note) detail.append(el('div', 'Ghi chú: ' + r.note));
+    r.evidence.slice(-4).forEach((m) => detail.append(el('blockquote', m.text)));
+    const who = el('div');
+    who.append(el('strong', r.target_name), document.createTextNode(' '));
+    if (r.distinct > 1) who.append(el('span', r.distinct + ' người báo', 'tag hot'));
+    const act = actions(r.target, r.target_name);
+    act.append(btn('Đã xử lý', async () => { await api('POST', '/reports/' + r.id + '/resolve', { status: 'resolved' }); load(); }), btn('Bỏ qua', async () => { await api('POST', '/reports/' + r.id + '/resolve', { status: 'dismissed' }); load(); }));
+    return [when(r.at), r.reporter_name, who, REASONS[r.reason] || r.reason, detail, act];
+  })));
+  $('players').replaceChildren(table(['Tên', 'Đảo', 'Mã mạng', 'Trạng thái', 'Thao tác'], players.map((p) => [
+    p.nickname, p.room, p.ip || '', p.muted === null ? '' : 'Đang bị tắt tiếng', actions(p.profile, p.nickname),
+  ])));
+  $('sanctions').replaceChildren(table(['Loại', 'Người chơi', 'Lý do', 'Hết hạn', ''], sanctions.map((s) => [
+    s.kind === 'ban' ? 'Cấm' : 'Tắt tiếng', s.name + ' (' + s.profile + ')', s.reason, s.until ? when(s.until) : 'Vĩnh viễn',
+    btn('Gỡ', async () => { await api('POST', '/unsanction', { id: s.id }); load(); }),
+  ])));
+  $('audit').replaceChildren(table(['Lúc', 'Ai', 'Hành động', 'Chi tiết'], audit.map((a) => [when(a.at), a.actor, a.action, a.detail])));
+}
+
+function logout() { token = ''; sessionStorage.removeItem('admin-token'); $('app').hidden = true; $('login').hidden = false; }
+async function enter() {
+  try { await load(); $('login').hidden = true; $('app').hidden = false; $('login-error').textContent = ''; } catch (e) { logout(); $('login-error').textContent = e.message; }
+}
+$('login-form').addEventListener('submit', (e) => { e.preventDefault(); token = $('token').value; sessionStorage.setItem('admin-token', token); $('token').value = ''; enter(); });
+$('refresh').addEventListener('click', () => load().catch(fail));
+$('logout').addEventListener('click', logout);
+$('backup').addEventListener('click', async () => { try { const r = await api('POST', '/backup'); say(r.ok ? 'Đã sao lưu: ' + r.file : 'Chưa cấu hình thư mục sao lưu'); } catch (e) { fail(e); } });
+$('notice').addEventListener('submit', async (e) => { e.preventDefault(); try { await api('POST', '/notice', { text: $('notice-text').value }); $('notice-text').value = ''; say('Đã gửi thông báo'); load(); } catch (err) { fail(err); } });
+if (token) enter();
+setInterval(() => { if (!$('app').hidden) load().catch(() => {}); }, 15000);
+</script>
+<script type="module" src="/js/ui/icons.js"></script>
+</body>
+</html>

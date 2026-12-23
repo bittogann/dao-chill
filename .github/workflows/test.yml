@@ -1,0 +1,17 @@
+# Mỗi lần đẩy mã lên GitHub: chạy toàn bộ bài test để biết ngay bản mới có làm hỏng gì không.
+name: test
+on:
+  push:
+    branches: [main]
+  pull_request:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
