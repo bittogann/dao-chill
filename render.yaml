@@ -1,28 +1,28 @@
+
 # Render Blueprint cho Đảo Chill (gói miễn phí). Hướng dẫn: deploy/HUONG-DAN-RENDER.md
 services:
   - type: web
     name: dao-chill
     runtime: docker
     plan: free
-    region: singapore          # gần Việt Nam nhất
+    region: singapore
     dockerfilePath: ./Dockerfile
     healthCheckPath: /healthz
-    autoDeployTrigger: commit  # mỗi lần git push lên main là tự cập nhật
-    maxShutdownDelaySeconds: 45
+    autoDeployTrigger: commit
     envVars:
-      - key: ADMIN_TOKEN       # Render sẽ hỏi lúc tạo (>= 16 ký tự)
+      - key: ADMIN_TOKEN
         sync: false
-      - key: SNAPSHOT_REPO     # kho GitHub RIÊNG chỉ để chứa bản sao lưu
+      - key: SNAPSHOT_REPO
         value: bittogann/dao-chill-data
-      - key: SNAPSHOT_TOKEN    # mã truy cập GitHub (chỉ quyền với kho trên)
+      - key: SNAPSHOT_TOKEN
         sync: false
-      - key: SNAPSHOT_KEY      # khóa mã hóa bản sao lưu (>= 16 ký tự), HÃY LƯU LẠI Ở NƠI AN TOÀN
+      - key: SNAPSHOT_KEY
         sync: false
       - key: SNAPSHOT_MINUTES
         value: "5"
       - key: DATA_DIR
         value: /data
-      - key: TRUST_PROXY       # số lớp proxy của Render (xem hướng dẫn, mục "Địa chỉ IP")
+      - key: TRUST_PROXY
         value: "3"
       - key: MAX_CONN_PER_IP
         value: "100"
