@@ -33,6 +33,7 @@ export const EVENTS = Object.freeze({
   BOOK_CLAIM: 'book:claim',     // { page } -> { ok, message, profile }
   DAILY_INFO: 'daily:info',     // -> { ok, daily }
   DAILY_CLAIM: 'daily:claim',   // -> { ok, message, daily, profile }
+  QUEST_CLAIM: 'quest:claim',   // { index } -> { ok, message, coins, profile }
   WARDROBE_ACT: 'wardrobe:act', // { action: 'buy' | 'equip' | 'colors', slot?, id?, colors? }
   // Hai chiều
   EMOTE: 'player:emote',
@@ -46,6 +47,7 @@ export const EVENTS = Object.freeze({
   CHAT_MESSAGE: 'chat:message',
   DM_MESSAGE: 'dm:message',     // { from, to, nickname, text, at } chỉ gửi cho người nhận
   KICKED: 'player:kicked',      // { message } máy chủ sắp ngắt kết nối bạn
+  QUEST_DONE: 'quest:done',     // { id, text, icon } một nhiệm vụ vừa đủ số lần, chỉ gửi cho chủ hồ sơ
   NOTICE: 'server:notice',      // { text } thông báo của quản trị viên
   ACCOUNT_EXPORT: 'account:export', // {} tải dữ liệu của chính mình
   GAME_START: 'game:start',         // {} -> { ok, seed, duration, left, rewarded }

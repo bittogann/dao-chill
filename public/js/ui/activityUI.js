@@ -12,6 +12,7 @@ import { BOOK, BOOK_ALL, bookProgress, PAGE_IDS } from '../../../shared/collecti
 import { BUG_TABLE } from '../../../shared/bugs.js';
 import { PETS } from '../../../shared/pets.js';
 import { GAME, ITEMS as GAME_ITEMS, playsLeft } from '../../../shared/minigame.js';
+import { QUEST_COUNT } from '../../../shared/quests.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -47,6 +48,9 @@ const BUTTON_TEXT = { aim: 'NÉM!', fight: 'GIỮ ĐỂ KÉO' };
 
 export function createActivityUI(actions) {
   let profile = null;
+  let giftOn = false;  // Có quà đăng nhập chưa nhận
+  let questOn = false; // Có thưởng nhiệm vụ chưa nhận
+  const showBadge = () => $('wallet').classList.toggle('has-gift', giftOn || questOn);
   let current = null; // { kind: 'bag' | 'plant' | 'shop', plot? }
   let action = null;
   let catchTimer = 0;
@@ -71,6 +75,9 @@ export function createActivityUI(actions) {
     nodes.push(option({ icon: '🏠', title: 'Nhà riêng', detail: home.inHome ? (home.isOwner ? 'Trang trí đảo của bạn, mời bạn bè tới chơi' : 'Đang đi thăm nhà bạn bè') : 'Về đảo riêng, bày đồ trang trí, mời bạn bè', side: '›', onClick: () => open({ kind: 'home' }) }));
     const gift = actions.getDaily();
     nodes.push(option({ icon: '🎁', title: 'Quà mỗi ngày', detail: gift?.claimable ? 'Hôm nay có quà chưa nhận!' : gift ? `Chuỗi ${gift.count} ngày · mai quay lại nhé` : 'Đăng nhập mỗi ngày để nhận quà', side: gift?.claimable ? '❗' : '›', onClick: () => { open({ kind: 'daily' }); actions.onDailyOpen(); } }));
+    const quests = profile.quests;
+    const open3 = quests ? quests.quests.filter((q) => !q.claimed).length : QUEST_COUNT;
+    nodes.push(option({ icon: '🧭', title: 'Nhiệm vụ hôm nay', detail: !quests ? 'Làm nhiệm vụ nhận thêm vỏ sò' : quests.ready ? `Có ${quests.ready} phần thưởng chưa nhận!` : open3 ? `Còn ${open3}/${QUEST_COUNT} nhiệm vụ · mỗi ngày một bộ mới` : 'Đã xong hết hôm nay, mai quay lại nhé', side: quests?.ready ? '❗' : '›', onClick: () => open({ kind: 'quests' }) }));
     nodes.push(option({ icon: '👗', title: 'Tủ đồ', detail: 'Thay tóc, mũ, áo, phụ kiện đã mua', side: '›', onClick: () => open({ kind: 'wardrobe', shop: false }) }));
     const pet = profile.pets?.active;
     nodes.push(option({ icon: pet ? PETS[pet].icon : '🐾', title: 'Thú cưng', detail: pet ? `${PETS[pet].name} đang đi cùng bạn` : 'Nhận nuôi bạn đồng hành, đi theo bạn khắp đảo', side: '›', onClick: () => open({ kind: 'pets' }) }));
@@ -824,7 +831,35 @@ export function createActivityUI(actions) {
     return ['Quà mỗi ngày', nodes];
   }
 
-  const PAGES = { games: renderGames, pets: renderPets, account: renderAccount, privacy: renderPrivacy, admin: renderAdmin, adminPlayer: renderAdminPlayer, home: renderHome, book: renderBook, daily: renderDaily, cook: renderCook, wardrobe: renderWardrobe, report: renderReport, settings: renderSettings, people: renderPeople, bag: renderBag, shop: renderShop, plant: (s) => renderPlant(s.plot), buddy: renderBuddy, gift: renderGift };
+  function renderQuests() {
+    const status = profile.quests;
+    if (!status) return ['Nhiệm vụ hôm nay', [el('p', 'empty', 'Đang tải…')]];
+    const nodes = [];
+    const finished = status.quests.filter((q) => q.claimed).length;
+    nodes.push(el('p', 'summary', `🧭 Đã nhận thưởng ${finished}/${QUEST_COUNT} nhiệm vụ`));
+    status.quests.forEach((quest, index) => {
+      const card = el('div', `quest-card${quest.claimed ? ' claimed' : quest.done ? ' done' : ''}`);
+      card.append(el('span', 'quest-icon', quest.icon));
+      const body = el('div', 'quest-body');
+      body.append(el('strong', '', quest.text));
+      const bar = el('div', 'quest-bar');
+      const fill = el('i');
+      fill.style.width = `${Math.round((quest.progress / quest.target) * 100)}%`;
+      bar.append(fill);
+      body.append(bar, el('small', '', `${quest.progress}/${quest.target} · thưởng ${quest.coins} 🐚`));
+      card.append(body);
+      const button = el('button', 'quest-claim', quest.claimed ? '✓' : 'Nhận');
+      button.type = 'button';
+      button.disabled = !quest.done || quest.claimed;
+      button.addEventListener('click', () => { button.disabled = true; actions.onQuestClaim(index); });
+      if (quest.claimed || quest.done) card.append(button);
+      nodes.push(card);
+    });
+    nodes.push(el('p', 'where', status.bonus.claimed ? `🏆 Đã nhận thưởng hoàn thành cả ${QUEST_COUNT} nhiệm vụ (+${status.bonus.coins} 🐚).` : `🏆 Nhận đủ cả ${QUEST_COUNT} nhiệm vụ để được thêm ${status.bonus.coins} 🐚. Bộ nhiệm vụ đổi mới lúc 0 giờ (giờ Việt Nam).`));
+    return ['Nhiệm vụ hôm nay', nodes];
+  }
+
+  const PAGES = { quests: renderQuests, games: renderGames, pets: renderPets, account: renderAccount, privacy: renderPrivacy, admin: renderAdmin, adminPlayer: renderAdminPlayer, home: renderHome, book: renderBook, daily: renderDaily, cook: renderCook, wardrobe: renderWardrobe, report: renderReport, settings: renderSettings, people: renderPeople, bag: renderBag, shop: renderShop, plant: (s) => renderPlant(s.plot), buddy: renderBuddy, gift: renderGift };
 
   function render() {
     if (!current || !profile) return;
@@ -896,7 +931,8 @@ export function createActivityUI(actions) {
     openBag: () => open({ kind: 'bag' }),
     openDaily() { open({ kind: 'daily' }); actions.onDailyOpen(); },
     refreshDaily() { if (current?.kind === 'daily' || current?.kind === 'bag') render(); },
-    setGift(on) { $('wallet').classList.toggle('has-gift', on); },
+    setGift(on) { giftOn = on; showBadge(); },
+    openQuests() { open({ kind: 'quests' }); actions.onDailyOpen(); },
     toggleBag: () => (current?.kind === 'bag' ? closeSheet() : open({ kind: 'bag' })),
     openShop: () => open({ kind: 'shop' }),
     openCook: () => open({ kind: 'cook' }),
@@ -923,6 +959,8 @@ export function createActivityUI(actions) {
     openPlant: (plot) => open({ kind: 'plant', plot }),
     setProfile(next) {
       profile = next;
+      questOn = (next.quests?.ready ?? 0) > 0;
+      showBadge();
       $('coins').textContent = String(next.coins);
       render();
     },

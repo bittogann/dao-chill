@@ -5,6 +5,7 @@ import { DEFAULT_OUTFIT } from './cosmetics.js';
 import { emptyHome, publicHome } from './home.js';
 import { emptyPets } from './pets.js';
 import { emptyGames } from './minigame.js';
+import { emptyQuests, questStatus } from './quests.js';
 import { makeFight, MAX_TICKS, replayFight, TICK } from './fishfight.js';
 
 const fail = (error) => ({ ok: false, error });
@@ -12,13 +13,13 @@ const has = (table, key) => typeof key === 'string' && Object.hasOwn(table, key)
 const between = ([min, max], rng) => min + rng() * (max - min);
 
 export function createProfile(id) {
-  return { id, coins: ECONOMY.startCoins, rod: 0, bag: {}, dex: {}, best: {}, blocked: [], friends: [], owned: [], outfit: { ...DEFAULT_OUTFIT }, streak: { day: 0, count: 0 }, book: [], home: emptyHome(), pets: emptyPets(), games: emptyGames(), consent: null };
+  return { id, coins: ECONOMY.startCoins, rod: 0, bag: {}, dex: {}, best: {}, blocked: [], friends: [], owned: [], outfit: { ...DEFAULT_OUTFIT }, streak: { day: 0, count: 0 }, book: [], home: emptyHome(), pets: emptyPets(), games: emptyGames(), quests: emptyQuests(), consent: null };
 }
 
 export const emptyGarden = () => GARDEN.plots.map(() => null);
 
-export function publicProfile({ id, coins, rod, bag, dex, best, owned, outfit, book, home, pets, games, consent }) {
-  return { age: consent?.age ?? null, id, coins, rod, bag: { ...bag }, dex: { ...dex }, best: { ...best }, owned: [...owned], outfit: { ...outfit }, book: [...(book ?? [])], home: publicHome(home ?? emptyHome()), pets: { owned: [...(pets?.owned ?? [])], active: pets?.active ?? null }, games: { day: games?.day ?? 0, plays: games?.plays ?? 0, best: games?.best ?? 0 } };
+export function publicProfile({ id, coins, rod, bag, dex, best, owned, outfit, book, home, pets, games, quests, consent }, now = Date.now()) {
+  return { age: consent?.age ?? null, id, coins, rod, bag: { ...bag }, dex: { ...dex }, best: { ...best }, owned: [...owned], outfit: { ...outfit }, book: [...(book ?? [])], home: publicHome(home ?? emptyHome()), pets: { owned: [...(pets?.owned ?? [])], active: pets?.active ?? null }, games: { day: games?.day ?? 0, plays: games?.plays ?? 0, best: games?.best ?? 0 }, quests: questStatus({ id, quests }, now) };
 }
 
 export function bagValue(bag) {

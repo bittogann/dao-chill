@@ -122,6 +122,15 @@ const activityUI = createActivityUI({
   getDaily: () => daily?.status() ?? null,
   onDailyClaim: () => daily.claim(),
   onDailyOpen: () => daily.refresh(),
+  onQuestClaim: async (index) => {
+    const result = await net.questClaim(index);
+    if (result.profile) activities.setProfile(result.profile);
+    if (result.ok) {
+      ui.toast(`🧭 ${result.message}`);
+      ui.addSystem(`🧭 ${result.message}`);
+      audio.sfx(result.bonus ? 'gift' : 'pick');
+    } else if (result.error) ui.toast(result.error);
+  },
   onCook: (recipe) => cooking.start(recipe),
   onCookTake: () => cooking.take(),
   onCookStop: () => cooking.cancel(),
@@ -688,6 +697,11 @@ function bindNetwork() {
     if (state.mode !== 'game') return;
     leave();
     ui.setError(message);
+  });
+  net.on(EVENTS.QUEST_DONE, ({ text }) => {
+    if (state.mode !== 'game') return;
+    ui.toast(`🧭 Xong nhiệm vụ: ${text}. Mở Balo để nhận thưởng!`);
+    audio.sfx('gift');
   });
   net.on(EVENTS.NOTICE, ({ text }) => {
     if (state.mode === 'game') ui.addSystem(`📢 ${text}`);

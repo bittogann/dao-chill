@@ -15,7 +15,10 @@ export function createDaily({ net, hud, view, onProfile, sfx, tutorialActive }) 
   async function refresh() {
     const mine = session;
     const result = await net.dailyInfo();
-    if (mine === session && result.ok) set(result.daily);
+    if (mine === session && result.ok) {
+      if (result.profile) onProfile(result.profile); // Cũng làm mới nhiệm vụ khi qua nửa đêm
+      set(result.daily);
+    }
     return status;
   }
 

@@ -85,6 +85,7 @@ export function createNet() {
     claimBook: (page) => request(EVENTS.BOOK_CLAIM, { page }),
     dailyInfo: () => request(EVENTS.DAILY_INFO, {}),
     dailyClaim: () => request(EVENTS.DAILY_CLAIM, {}),
+    questClaim: (index) => request(EVENTS.QUEST_CLAIM, { index }),
     gameStart: () => request(EVENTS.GAME_START, {}),
     gameFinish: (score) => request(EVENTS.GAME_FINISH, { score }),
     pet: (payload) => request(EVENTS.PET_ACT, payload),

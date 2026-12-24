@@ -31,8 +31,8 @@ export function applyConsent(profile, grant, store, now = Date.now()) {
 
 /** Bản xuất dữ liệu cá nhân: đúng những gì máy chủ đang lưu về người này. */
 export function exportProfile(profile, now = Date.now()) {
-  const { id, coins, rod, bag, dex, best, owned, outfit, friends, blocked, streak, book, home, pets, games, consent } = profile;
-  return { exportedAt: new Date(now).toISOString(), note: 'Dữ liệu Đảo Chill đang lưu về bạn. Tin nhắn riêng không được lưu. Chat chung chỉ giữ tạm trong bộ nhớ đảo.', id, coins, rod, bag, dex, best, owned, outfit, friends, blockedCount: blocked.length, streak, book, home, pets, games, consent };
+  const { id, coins, rod, bag, dex, best, owned, outfit, friends, blocked, streak, book, home, pets, games, quests, consent } = profile;
+  return { exportedAt: new Date(now).toISOString(), note: 'Dữ liệu Đảo Chill đang lưu về bạn. Tin nhắn riêng không được lưu. Chat chung chỉ giữ tạm trong bộ nhớ đảo.', id, coins, rod, bag, dex, best, owned, outfit, friends, blockedCount: blocked.length, streak, book, home, pets, games, quests, consent };
 }
 
 export function createLegalHandlers(io, socket, { manager, store, mod, metrics }) {

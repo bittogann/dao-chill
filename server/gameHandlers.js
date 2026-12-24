@@ -3,6 +3,7 @@ import { randomInt } from 'node:crypto';
 import { EVENTS } from '../shared/config.js';
 import { publicProfile } from '../shared/economy.js';
 import { GAME, makeRound, maxScore, playsLeft, settle } from '../shared/minigame.js';
+import { questNote } from './questNotes.js';
 import { RateLimiter } from './rateLimiter.js';
 
 const reply = (ack, data) => { if (typeof ack === 'function') ack(data); };
@@ -38,6 +39,7 @@ export function createGameHandlers(io, socket, { manager, store, metrics, clock 
     if (now - mine.startedAt < GAME.duration - GAME.graceMs) { metrics?.count('minigame_early'); return reply(ack, fail('Ván chơi chưa kết thúc.')); }
     if (score > mine.max) { metrics?.count('minigame_overscore'); return reply(ack, fail('Điểm không hợp lệ.')); }
     const result = settle(profile, score, now);
+    questNote(io, store, profile, 'game', 1, now);
     store.changed(profile);
     metrics?.count('minigame_plays');
     io.to(`wallet:${profile.id}`).emit(EVENTS.PROFILE, { profile: publicProfile(profile) });

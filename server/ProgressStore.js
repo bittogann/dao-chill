@@ -9,6 +9,7 @@ import { cleanStreak } from '../shared/streak.js';
 import { cleanHome } from '../shared/home.js';
 import { cleanPets } from '../shared/pets.js';
 import { cleanGames } from '../shared/minigame.js';
+import { cleanQuests } from '../shared/quests.js';
 import { cleanConsent } from '../shared/legal.js';
 import { cleanBook, COLLECTIBLES } from '../shared/collection.js';
 import { createProfile, emptyGarden } from '../shared/economy.js';
@@ -30,7 +31,7 @@ export function restoreProfile(raw) {
   const blocked = Array.isArray(raw.blocked) ? raw.blocked.filter((v) => /^[a-f0-9]{16}$/.test(v)).slice(-LIMITS.blocked) : [];
   Object.assign(profile, {
     coins: count(raw.coins, LIMITS.coins), rod: raw.rod ? 1 : 0, bag: counts(raw.bag, ITEMS), dex: counts(raw.dex, COLLECTIBLES), best, blocked,
-    owned: cleanOwned(raw.owned), friends: cleanFriends(raw.friends, profile.id), streak: cleanStreak(raw.streak), book: cleanBook(raw.book), home: cleanHome(raw.home), pets: cleanPets(raw.pets), games: cleanGames(raw.games), consent: cleanConsent(raw.consent),
+    owned: cleanOwned(raw.owned), friends: cleanFriends(raw.friends, profile.id), streak: cleanStreak(raw.streak), book: cleanBook(raw.book), home: cleanHome(raw.home), pets: cleanPets(raw.pets), games: cleanGames(raw.games), quests: cleanQuests(raw.quests), consent: cleanConsent(raw.consent),
   });
   profile.outfit = cleanOutfit(raw.outfit, profile);
   return profile;

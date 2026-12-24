@@ -1,5 +1,5 @@
 // Sự kiện câu cá, vườn nấm và quầy thu mua của một kết nối.
-import { FISHING, isNearPlot, isNearShop, fishingSpot } from '../shared/activities.js';
+import { FISH, FISHING, isNearPlot, isNearShop, fishingSpot } from '../shared/activities.js';
 import { EVENTS } from '../shared/config.js';
 import {
   buyProRod, createFishingSession, harvest, plant, publicProfile, sellAll, serializeGarden, water,
@@ -8,13 +8,14 @@ import { buyDrink, GATHER, serializeShells } from '../shared/interactions.js';
 import { serializeBall } from '../shared/ball.js';
 import { serializeBugs } from '../shared/bugs.js';
 import { COOK, finishCook, hasRecipe, isNearFire, refund, startCook, timeline } from '../shared/cooking.js';
+import { questNote } from './questNotes.js';
 import { RateLimiter } from './rateLimiter.js';
 
 const SLACK = 0.8; // Vị trí trên server có thể trễ vài chục ms
 const reply = (ack, data) => { if (typeof ack === 'function') ack(data); };
 const wallet = (profile) => `wallet:${profile.id}`;
 
-export function createActivityHandlers(io, socket, { manager, store, timing = FISHING, rng = Math.random, cookScale = 1 }) {
+export function createActivityHandlers(io, socket, { manager, store, timing = FISHING, rng = Math.random, cookScale = 1, clock = Date.now }) {
   const limiter = new RateLimiter(10, 4);
   let profile = null;
   let fishing = null; // { session, x, z }
@@ -92,7 +93,11 @@ export function createActivityHandlers(io, socket, { manager, store, timing = FI
       },
       onEnd: (result) => {
         fishing = null;
-        if (result.ok) store.changed(owner);
+        if (result.ok) {
+          store.changed(owner);
+          questNote(io, store, owner, 'fish', 1, clock());
+          if (FISH[result.fish]?.rare) questNote(io, store, owner, 'rare', 1, clock());
+        }
         setFishing(room, player, null);
         socket.emit(EVENTS.FISH_END, { ...result, profile: publicProfile(owner) });
         if (result.ok) {
@@ -123,6 +128,7 @@ export function createActivityHandlers(io, socket, { manager, store, timing = FI
     else result = { ok: false, error: 'Hành động không hợp lệ.' };
 
     if (result.ok) {
+      if (['plant', 'water', 'harvest'].includes(payload.action)) questNote(io, store, profile, payload.action, 1, clock());
       store.changed(profile);
       sendGarden(room);
       sendProfile();
@@ -180,6 +186,7 @@ export function createActivityHandlers(io, socket, { manager, store, timing = FI
       if (result.raw) return reply(ack, { ...result, profile: publicProfile(profile) }); // Chưa chín: cứ đợi tiếp
       clearTimeout(cooking.timer);
       cooking = null;
+      if (result.ok) questNote(io, store, profile, 'cook', 1, clock());
       store.changed(profile);
       sendProfile();
       io.to(room.id).emit(EVENTS.COOK_STATE, { id: socket.id, recipe: null, result: result.ok ? (result.perfect ? 'perfect' : 'good') : 'burnt', dish: result.dish });

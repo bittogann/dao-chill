@@ -8,13 +8,14 @@ import {
 } from '../shared/interactions.js';
 import { groundHeight } from '../shared/world.js';
 import { blocks } from './dmHandlers.js';
+import { questNote } from './questNotes.js';
 import { RateLimiter } from './rateLimiter.js';
 
 const SLACK = 0.8; // Vị trí trên server có thể trễ vài chục ms
 const reply = (ack, data) => { if (typeof ack === 'function') ack(data); };
 const fail = (error) => ({ ok: false, error });
 
-export function createInteractionHandlers(io, socket, { manager, store, rng = Math.random, inviteMs = SOCIAL.inviteMs }) {
+export function createInteractionHandlers(io, socket, { manager, store, rng = Math.random, inviteMs = SOCIAL.inviteMs, clock = Date.now }) {
   const limiter = new RateLimiter(8, 3);
   const kicks = new RateLimiter(5, 4);
 
@@ -115,6 +116,7 @@ export function createInteractionHandlers(io, socket, { manager, store, rng = Ma
     if (error) return reply(ack, fail(error));
     const result = giveItem(player.profile, other.profile, item);
     if (result.ok) {
+      if (other.profile?.id !== player.profile.id) questNote(io, store, player.profile, 'gift', 1, clock());
       saveAndSend(player.profile);
       saveAndSend(other.profile);
       io.to(room.id).emit(EVENTS.GIFTED, { from: socket.id, to: other.id, item });
@@ -147,6 +149,7 @@ export function createInteractionHandlers(io, socket, { manager, store, rng = Ma
     if (!isNearShell(player, slot)) return reply(ack, fail('Lại gần hơn để nhặt nhé.'));
     const result = pickShell(room.world, player.profile, slot, Date.now(), rng);
     if (result.ok) {
+      questNote(io, store, player.profile, 'shell', 1, clock());
       saveAndSend(player.profile);
       io.to(room.id).emit(EVENTS.SHELLS_STATE, { remaining: serializeShells(room.world) });
     }
@@ -160,7 +163,10 @@ export function createInteractionHandlers(io, socket, { manager, store, rng = Ma
     const now = Date.now();
     const calm = now - (player.lastRunAt ?? 0) > BUG.spookMs;
     const result = catchBug(room.world.bugs, player.profile, spot, { now, calm, rng });
-    if (result.ok) saveAndSend(player.profile);
+    if (result.ok) {
+      questNote(io, store, player.profile, 'bug', 1, clock());
+      saveAndSend(player.profile);
+    }
     if (result.ok || result.spooked) io.to(room.id).emit(EVENTS.BUGS_STATE, { bugs: serializeBugs(room.world.bugs) });
     return reply(ack, { ...result, profile: publicProfile(player.profile) });
   });
