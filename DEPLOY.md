@@ -11,6 +11,8 @@ Cần Node.js 22.13 trở lên (dùng SQLite có sẵn của Node, không cài t
 > **Cập nhật game liên tục bằng git:** xem `deploy/CAP-NHAT-GIT.md`.
 
 > **Muốn lên mạng miễn phí để bạn bè chơi?** Xem `deploy/HUONG-DAN-MIEN-PHI.md` (thử ngay bằng Cloudflare Tunnel, hoặc chạy lâu dài trên Oracle Always Free). `npm run preflight` kiểm tra cấu hình trước khi mở.
+>
+> **Không có thẻ, không muốn bật máy?** Xem `deploy/HUONG-DAN-RENDER.md`: chạy trên Render miễn phí, dữ liệu tự sao lưu (mã hóa) lên một kho GitHub riêng và tự khôi phục.
 
 ## 2. Đưa lên máy chủ có tên miền và HTTPS (Docker)
 Cần một máy Linux có Docker, một tên miền trỏ bản ghi A/AAAA về IP máy đó, và mở cổng 80, 443.

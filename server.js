@@ -8,6 +8,7 @@ import { Server } from 'socket.io';
 import { EVENTS } from './shared/config.js';
 import { createAdmin } from './server/admin.js';
 import { createAdminAuth, createAdminCore } from './server/adminCore.js';
+import { snapshotFromEnv } from './server/CloudSnapshot.js';
 import { GameDatabase } from './server/Database.js';
 import { loadConfig } from './server/config.js';
 import { createLogger, silentLogger } from './server/logger.js';
@@ -29,7 +30,7 @@ const fromRoot = (...parts) => path.join(ROOT, ...parts);
  * @param {object} [options.config] Cấu hình đọc từ môi trường (xem server/config.js).
  */
 export function createGameServer({
-  dbFile = null, legacyJson = null, backupDir = null, config = {}, logger = silentLogger, timing, rng, inviteMs, friendMs, cookScale, clock, filter,
+  dbFile = null, legacyJson = null, backupDir = null, config = {}, logger = silentLogger, timing, rng, inviteMs, friendMs, cookScale, clock, filter, snapshot = null,
 } = {}) {
   const settings = { trustProxy: 0, maxConnectionsPerIp: 40, adminToken: '', ...config };
   const app = express();
@@ -106,7 +107,7 @@ export function createGameServer({
   app.get('/healthz', (_req, res) => {
     try {
       db.get('SELECT 1 AS ok');
-      res.json({ ok: true, uptime: Math.round((Date.now() - metrics.startedAt) / 1000), online: manager.stats().online });
+      res.json({ ok: true, uptime: Math.round((Date.now() - metrics.startedAt) / 1000), online: manager.stats().online, ...(snapshot ? { snapshot: snapshot.status() } : {}) });
     } catch (error) {
       logger.error('health_failed', error);
       res.status(503).json({ ok: false });
@@ -133,6 +134,7 @@ export function createGameServer({
     await new Promise((resolve) => io.close(() => resolve()));
     store.close(); // Sau khi mọi người đã ngắt kết nối
     backup();
+    if (snapshot) { snapshot.stop(); await snapshot.push(db); } // Bản cuối lên đám mây trước khi tắt
     db.close();
   }
 
@@ -152,9 +154,20 @@ const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPat
 if (isMain) {
   const config = loadConfig(process.env, ROOT);
   const log = createLogger({ level: config.logLevel });
+  // Nơi hosting xóa ổ đĩa mỗi lần khởi động (Render miễn phí): khôi phục dữ liệu từ bản sao lưu đám mây (xem deploy/HUONG-DAN-RENDER.md)
+  let snapshot = null;
+  try {
+    snapshot = snapshotFromEnv(process.env, log);
+    if (snapshot) await snapshot.restoreIfMissing(config.dbFile);
+  } catch (error) {
+    log.error('snapshot_boot_failed', error);
+    console.error(error.message);
+    process.exit(1); // Dừng hẳn để nơi hosting thử lại, không chạy với dữ liệu rỗng
+  }
   const server = createGameServer({
-    dbFile: config.dbFile, legacyJson: config.legacyJson, backupDir: config.backupDir, config, logger: log,
+    dbFile: config.dbFile, legacyJson: config.legacyJson, backupDir: config.backupDir, config, logger: log, snapshot,
   });
+  if (snapshot) { snapshot.start(server.db); log.info('snapshot_enabled', { minutes: Number(process.env.SNAPSHOT_MINUTES) || 5 }); }
   if (config.adminTokenTooShort) log.warn('admin_disabled', { reason: 'ADMIN_TOKEN phải dài ít nhất 16 ký tự' });
   // Văn bản pháp lý còn chỗ trống [TÊN ĐƠN VỊ...] hoặc còn khung "BẢN NHÁP" thì cảnh báo to ngay khi khởi động
   const unfinished = ['terms', 'privacy'].filter((name) => {
@@ -181,7 +194,7 @@ if (isMain) {
     if (stopping) return;
     stopping = true;
     log.info('stopping', { reason });
-    const timer = setTimeout(() => process.exit(code || 1), 8000); // Không để treo vô hạn
+    const timer = setTimeout(() => process.exit(code || 1), snapshot ? 28_000 : 8000); // Không để treo vô hạn (còn chừa thời gian đẩy bản sao lưu đám mây)
     timer.unref();
     try {
       await server.close({ notice: 'Máy chủ sắp khởi động lại, hãy vào lại sau ít phút nhé!' });

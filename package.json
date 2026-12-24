@@ -1,6 +1,6 @@
 {
   "name": "play-island",
-  "version": "0.15.4",
+  "version": "0.16.0",
   "description": "MVP game đảo nhiệt đới thư giãn cộng đồng (Three.js + Express + Socket.io)",
   "private": true,
   "type": "module",
@@ -12,7 +12,7 @@
     "start": "node --disable-warning=ExperimentalWarning server.js",
     "dev": "node --disable-warning=ExperimentalWarning --watch server.js",
     "restore": "node --disable-warning=ExperimentalWarning scripts/restore.js",
-    "test": "node --disable-warning=ExperimentalWarning --test test/server.test.js test/activities.test.js test/interactions.test.js test/dm.test.js test/safety.test.js test/wardrobe.test.js test/friends.test.js test/bugs.test.js test/cooking.test.js test/streak.test.js test/book.test.js test/home.test.js test/admin.test.js test/legal.test.js test/auth.test.js test/pets.test.js test/minigame.test.js test/icons.test.js test/preflight.test.js",
+    "test": "node --disable-warning=ExperimentalWarning --test test/server.test.js test/activities.test.js test/interactions.test.js test/dm.test.js test/safety.test.js test/wardrobe.test.js test/friends.test.js test/bugs.test.js test/cooking.test.js test/streak.test.js test/book.test.js test/home.test.js test/admin.test.js test/legal.test.js test/auth.test.js test/pets.test.js test/minigame.test.js test/icons.test.js test/preflight.test.js test/snapshot.test.js",
     "preflight": "node scripts/preflight.js"
   },
   "dependencies": {

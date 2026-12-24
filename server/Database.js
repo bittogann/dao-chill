@@ -133,6 +133,13 @@ export class GameDatabase {
     return target;
   }
 
+  /** Chụp một bản nhất quán ra `file` (VACUUM INTO), dùng cho sao lưu đám mây. */
+  snapshotTo(file) {
+    rmSync(file, { force: true });
+    this.db.exec(`VACUUM INTO '${file.replaceAll("'", "''")}'`);
+    return file;
+  }
+
   /** Xóa người chơi không quay lại sau `days` ngày. */
   prune(days, now = Date.now()) {
     if (!(days > 0)) return 0;

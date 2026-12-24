@@ -27,7 +27,14 @@ export function check(env, { root = ROOT, publicLaunch = false } = {}) {
   if (token && /^(changeme|password|admin|1234)/i.test(token)) add('error', 'ADMIN_TOKEN quá dễ đoán.');
 
   const domain = env.DOMAIN ?? '';
-  if (!domain) add('error', 'Chưa đặt DOMAIN (tên miền hoặc tên miễn phí trỏ về máy chủ).');
+  const cloud = Boolean(env.SNAPSHOT_REPO || env.SNAPSHOT_TOKEN || env.SNAPSHOT_KEY);
+  if (cloud) {
+    // Chạy trên nơi hosting tự cấp HTTPS (Render...): không cần DOMAIN, nhưng cần đủ bộ biến sao lưu
+    if (/^[\w.-]+\/[\w.-]+$/.test(env.SNAPSHOT_REPO ?? '') && env.SNAPSHOT_TOKEN && (env.SNAPSHOT_KEY ?? '').length >= 16) add('ok', 'Sao lưu đám mây đủ cấu hình (SNAPSHOT_REPO, SNAPSHOT_TOKEN, SNAPSHOT_KEY).');
+    else add('error', 'Sao lưu đám mây thiếu hoặc sai: cần SNAPSHOT_REPO (dạng chu/kho), SNAPSHOT_TOKEN, SNAPSHOT_KEY (từ 16 ký tự).');
+  }
+  if (!domain && cloud) add('ok', 'Không đặt DOMAIN: bỏ qua (nơi hosting tự cấp địa chỉ HTTPS).');
+  else if (!domain) add('error', 'Chưa đặt DOMAIN (tên miền hoặc tên miễn phí trỏ về máy chủ).');
   else if (/example\.com$/.test(domain)) add('error', `DOMAIN vẫn là giá trị mẫu (${domain}).`);
   else add('ok', `DOMAIN: ${domain}`);
 
@@ -54,7 +61,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2);
   const envFile = args.includes('--env') ? args[args.indexOf('--env') + 1] : join(ROOT, 'deploy', '.env');
   const fromFile = existsSync(envFile) ? parseEnv(readFileSync(envFile, 'utf8')) : {};
-  const env = { ...fromFile, ...Object.fromEntries(Object.entries(process.env).filter(([k]) => k in fromFile || ['ADMIN_TOKEN', 'DOMAIN', 'REQUIRE_CONSENT'].includes(k))) };
+  const env = { ...fromFile, ...Object.fromEntries(Object.entries(process.env).filter(([k]) => k in fromFile || ['ADMIN_TOKEN', 'DOMAIN', 'REQUIRE_CONSENT', 'SNAPSHOT_REPO', 'SNAPSHOT_TOKEN', 'SNAPSHOT_KEY'].includes(k))) };
   if (!existsSync(envFile)) console.log(`(Chưa có ${envFile}: kiểm tra theo biến môi trường hiện tại)\n`);
   const results = check(env, { publicLaunch: args.includes('--public') });
   const mark = { ok: 'OK      ', warn: 'CẢNH BÁO', error: 'LỖI     ' };

@@ -25,3 +25,11 @@ test('preflight: REQUIRE_CONSENT=0 bị cảnh báo; parseEnv bỏ qua chú thí
   assert.ok(check({ ADMIN_TOKEN: 'x'.repeat(32), DOMAIN: 'a.b.c', REQUIRE_CONSENT: '0' }).some((x) => /REQUIRE_CONSENT/.test(x.text)));
   assert.deepEqual(parseEnv('# ghi chú\nDOMAIN=a.b\nADMIN_TOKEN="tok"\n'), { DOMAIN: 'a.b', ADMIN_TOKEN: 'tok' });
 });
+
+test('chạy trên Render: không cần DOMAIN nhưng phải đủ bộ SNAPSHOT_*', () => {
+  const base = { ADMIN_TOKEN: 'a'.repeat(20), REQUIRE_CONSENT: '1' };
+  const good = check({ ...base, SNAPSHOT_REPO: 'o/r', SNAPSHOT_TOKEN: 't', SNAPSHOT_KEY: 'k'.repeat(20) }, {});
+  assert.ok(!good.some((r) => r.level === 'error'), JSON.stringify(good.filter((r) => r.level === 'error')));
+  const bad = check({ ...base, SNAPSHOT_REPO: 'o/r', SNAPSHOT_TOKEN: 't', SNAPSHOT_KEY: 'ngan' }, {});
+  assert.ok(bad.some((r) => r.level === 'error' && /SNAPSHOT/.test(r.text)));
+});
